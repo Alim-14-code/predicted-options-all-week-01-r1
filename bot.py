@@ -96,7 +96,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Asep Options Steady bot")
     p.add_argument("--live", action="store_true", help="Place live orders")
     p.add_argument("--close", action="store_true", help="Flatten all long positions")
-    p.add_argument("--seq-file", default="/tmp/mf1_seq.txt", help="Sequence file for client_order_id")
+    p.add_argument("--seq-file", default=os.environ.get("SEQ_FILE", "/tmp/mf1_seq.txt"), help="Sequence file for client_order_id")
     return p.parse_args()
 
 def load_seq(seq_file: str) -> int:
@@ -276,7 +276,7 @@ def place_order(headers: dict, inst: dict, side: str, qty: int, cid: str) -> boo
         "asset_class": "option",
         "type": "market",
         "time_in_force": "day",
-        "qty": str(qty),
+        "qty": int(qty),
         "side": side,
         "symbol": inst["symbol"],
         "client_order_id": cid,
@@ -379,7 +379,7 @@ def main() -> int:
     
     # Fetch instruments and plan
     planned = []
-    used_underlyings = {p["underlying"] for p in longs}
+    used_underlyings = {p.get("underlying") for p in longs if p.get("underlying")}
     
     for und in UNDERLYINGS:
         if len(planned) >= MAX_NEW_PER_RUN:

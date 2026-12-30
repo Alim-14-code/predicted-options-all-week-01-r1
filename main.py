@@ -14,10 +14,12 @@ from pathlib import Path
 def find_repo_root() -> Path:
     """Find the repository root containing PREDICTED.json."""
     cwd = Path.cwd()
-    for parent in [cwd] + list(cwd.parents):
+    candidates = [Path(__file__).resolve().parent, Path("/bot"), cwd]
+    candidates += list(cwd.parents)
+    for parent in candidates:
         if (parent / "PREDICTED.json").exists():
             return parent
-    raise FileNotFoundError("PREDICTED.json not found in cwd or parent directories")
+    raise FileNotFoundError("PREDICTED.json not found near script, /bot, or cwd")
 
 
 def find_output_dir() -> Path:
@@ -31,8 +33,12 @@ def find_output_dir() -> Path:
             return p
     # /output default (sandbox)
     out = Path("/output")
-    if out.exists():
-        return out
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+        if os.access(out, os.W_OK):
+            return out
+    except OSError:
+        pass
     # repo-local fallback
     repo_root = find_repo_root()
     out = repo_root / "output"
