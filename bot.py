@@ -176,7 +176,14 @@ def fetch_account(headers: dict) -> float:
 
 def fetch_positions(headers: dict) -> list[dict]:
     ok, data = curl_get(f"{BASE_URL}/positions", headers)
-    return data if ok and isinstance(data, list) else []
+    if not ok:
+        return []
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        items = data.get("items") or data.get("positions") or []
+        return items if isinstance(items, list) else []
+    return []
 
 
 def fetch_instruments(headers: dict, underlying: str) -> list[dict]:
@@ -377,7 +384,14 @@ def main() -> int:
     
     # Fetch instruments and plan
     planned = []
-    used_underlyings = {p.get("underlying") for p in longs if p.get("underlying")}
+    used_underlyings = set()
+    for p in longs:
+        und = p.get("underlying")
+        if not und:
+            sym = str(p.get("symbol", ""))
+            und = "".join(ch for ch in sym if ch.isalpha())
+        if und:
+            used_underlyings.add(und)
     
     for und in UNDERLYINGS:
         if len(planned) >= MAX_NEW_PER_RUN:
