@@ -14,7 +14,10 @@ from pathlib import Path
 def find_repo_root() -> Path:
     """Find the repository root containing PREDICTED.json."""
     cwd = Path.cwd()
-    candidates = [Path(__file__).resolve().parent, Path("/bot"), cwd]
+    candidates = []
+    if os.environ.get("MAKEFUN_BOT_DIR"):
+        candidates.append(Path(os.environ["MAKEFUN_BOT_DIR"]))
+    candidates += [Path(__file__).resolve().parent, Path("/bot"), cwd]
     candidates += list(cwd.parents)
     for parent in candidates:
         if (parent / "PREDICTED.json").exists():
@@ -24,8 +27,8 @@ def find_repo_root() -> Path:
 
 def find_output_dir() -> Path:
     """Determine output directory from env or fallback."""
-    # MAKEFUN_BOT_DIR or MAKEFUN_OUTPUT_DIR override
-    for env_var in ("MAKEFUN_BOT_DIR", "MAKEFUN_OUTPUT_DIR"):
+    # MAKEFUN_OUTPUT_DIR override (MAKEFUN_BOT_DIR names the repo, not output)
+    for env_var in ("MAKEFUN_OUTPUT_DIR",):
         val = os.environ.get(env_var)
         if val:
             p = Path(val)
@@ -99,6 +102,7 @@ def copy_to_output(repo_root: Path, output_dir: Path) -> Path:
     dst = output_dir / "PREDICTED.json"
     with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
         fdst.write(fsrc.read())
+    os.chmod(dst, 0o644)
     return dst
 
 
