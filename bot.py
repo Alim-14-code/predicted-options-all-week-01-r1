@@ -389,7 +389,7 @@ def main() -> int:
         und = p.get("underlying")
         if not und:
             sym = str(p.get("symbol", ""))
-            und = "".join(ch for ch in sym if ch.isalpha())
+            und = sym.split("2")[0] if "2" in sym else sym
         if und:
             used_underlyings.add(und)
     
