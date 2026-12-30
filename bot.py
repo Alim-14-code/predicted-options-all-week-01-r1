@@ -40,7 +40,7 @@ IV_MAP = {u: IV_FIXED for u in UNDERLYINGS}
 
 def run_curl(args: list[str], env: dict | None = None) -> tuple[int, str, str]:
     """Run curl, return (exit_code, stdout, stderr)."""
-    cmd = ["curl", "-sS", "-f", "--max-time", "30", "-H", "User-Agent: Mozilla/5.0"] + args
+    cmd = ["curl", "-sS", "--fail-with-body", "--max-time", "30", "-H", "User-Agent: Mozilla/5.0"] + args
     merged = os.environ.copy()
     if env:
         merged.update(env)
@@ -62,12 +62,11 @@ def curl_get(url: str, headers: dict[str, str] | None = None) -> tuple[bool, dic
     for k, v in hdrs.items():
         args.extend(["-H", f"{k}: {v}"])
     code, out, err = run_curl(args)
-    if code != 0:
-        return False, {}
     try:
-        return True, json.loads(out) if out else {}
+        data = json.loads(out) if out else {}
     except json.JSONDecodeError:
-        return False, {}
+        data = {"raw": out[:500], "stderr": err[:200]}
+    return code == 0, data
 
 
 def curl_post(url: str, payload: dict, headers: dict[str, str] | None = None) -> tuple[bool, dict]:
@@ -77,12 +76,11 @@ def curl_post(url: str, payload: dict, headers: dict[str, str] | None = None) ->
         for k, v in headers.items():
             args.extend(["-H", f"{k}: {v}"])
     code, out, err = run_curl(args)
-    if code != 0:
-        return False, {}
     try:
-        return True, json.loads(out) if out else {}
+        data = json.loads(out) if out else {}
     except json.JSONDecodeError:
-        return False, {}
+        data = {"raw": out[:500], "stderr": err[:200]}
+    return code == 0, data
 
 
 def auth_headers() -> dict[str, str]:
@@ -276,7 +274,7 @@ def place_order(headers: dict, inst: dict, side: str, qty: int, cid: str) -> boo
         "asset_class": "option",
         "type": "market",
         "time_in_force": "day",
-        "qty": int(qty),
+        "qty": str(qty),
         "side": side,
         "symbol": inst["symbol"],
         "client_order_id": cid,
@@ -285,7 +283,7 @@ def place_order(headers: dict, inst: dict, side: str, qty: int, cid: str) -> boo
     if ok:
         print(f"ORDER {side} {inst['symbol']} qty={qty} cid={cid}")
     else:
-        print(f"ORDER FAILED {side} {inst['symbol']}", file=sys.stderr)
+        print(f"ORDER FAILED {side} {inst['symbol']}: {data}", file=sys.stderr)
     return ok
 
 
