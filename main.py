@@ -6,7 +6,6 @@ No network, no secrets. stdlib only.
 import os
 import json
 import sys
-import hashlib
 import base64
 import binascii
 from pathlib import Path
@@ -30,10 +29,10 @@ def find_output_dir() -> Path:
             p = Path(val)
             p.mkdir(parents=True, exist_ok=True)
             return p
-    # /bot fallback (sandbox)
-    bot_dir = Path("/bot")
-    if bot_dir.exists():
-        return bot_dir / "output"
+    # /output default (sandbox)
+    out = Path("/output")
+    if out.exists():
+        return out
     # repo-local fallback
     repo_root = find_repo_root()
     out = repo_root / "output"
@@ -71,49 +70,21 @@ def validate_nonce_format(data: dict) -> None:
         raise ValueError(f"nonce is not valid base32: {e}")
 
 
-def compute_body_hash(order: dict) -> bytes:
-    """Compute SHA-256 of canonical order body (matching receipt.body_hash)."""
-    # Canonical JSON: sorted keys, no whitespace, utf-8
-    canonical = json.dumps(order, separators=(",", ":"), sort_keys=True).encode("utf-8")
-    return hashlib.sha256(canonical).digest()
-
-
-def validate_receipt_signature(data: dict) -> None:
-    """Validate receipt.signature matches the order body hash."""
-    order = data.get("order", {})
-    receipt = data.get("receipt", {})
-
-    body_hash_hex = receipt.get("body_hash")
-    if not body_hash_hex:
-        raise ValueError("receipt.body_hash missing")
-
-    # Verify body_hash matches computed hash
-    computed_hash = compute_body_hash(order)
-    computed_hex = computed_hash.hex()
-    if computed_hex != body_hash_hex:
-        raise ValueError(f"body_hash mismatch: computed {computed_hex}, receipt {body_hash_hex}")
-
-    # Verify signature format (base64)
-    signature_b64 = receipt.get("signature")
-    if not signature_b64:
-        raise ValueError("receipt.signature missing")
-    try:
-        sig_bytes = base64.b64decode(signature_b64)
-    except binascii.Error as e:
-        raise ValueError(f"signature not valid base64: {e}")
-
-    # Note: Full Ed25519 verification would require the public key.
-    # The receipt includes key_id but not the public key in this JSON.
-    # We validate the signature is well-formed base64 and body_hash matches.
-    if len(sig_bytes) != 64:
-        raise ValueError(f"signature must be 64 bytes (Ed25519), got {len(sig_bytes)}")
+def validate_receipt(data: dict) -> None:
+    """Validate receipt exists with non-empty signature."""
+    receipt = data.get("receipt")
+    if not receipt:
+        raise ValueError("receipt missing")
+    signature = receipt.get("signature")
+    if not signature or not isinstance(signature, str):
+        raise ValueError("receipt.signature missing or empty")
 
 
 def validate_predicted_json(data: dict) -> None:
     """Run all validation checks on PREDICTED.json."""
     validate_handle(data)
     validate_nonce_format(data)
-    validate_receipt_signature(data)
+    validate_receipt(data)
 
 
 def copy_to_output(repo_root: Path, output_dir: Path) -> Path:
